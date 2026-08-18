@@ -1,0 +1,24 @@
+.chart-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.chart-card-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-card-header .stats-label {
+  margin-bottom: 0;
+}
+
+.chart-card-meta {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}

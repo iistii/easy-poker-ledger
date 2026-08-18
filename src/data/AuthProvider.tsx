@@ -1,0 +1,161 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import type { AuthError, User as SupabaseUser } from '@supabase/supabase-js'
+import { supabase } from '../lib/supabase'
+import type { AuthResult, User } from '../types/auth'
+import { AuthContext } from './authContext'
+
+/**
+ * Authentication is owned entirely by Supabase.
+ *
+ * No credentials are held here: passwords exist only as form input inside
+ * AuthDialog and are handed straight to Supabase. Session storage, refresh and
+ * expiry are the Supabase client's responsibility, which is why a session now
+ * survives a page reload.
+ */
+function AuthProvider({ children }: { children: ReactNode }) {
+  const [currentUser, setCurrentUser] = useState<User | null>(null)
+  const [initializing, setInitializing] = useState(true)
+
+  useEffect(() => {
+    let active = true
+
+    // Restore a session persisted by the Supabase client before the UI decides
+    // which of the logged-in / logged-out states to show.
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!active) return
+        setCurrentUser(toUser(data.session?.user))
+      })
+      .catch(() => {
+        // An unreachable auth server just means nobody is signed in yet.
+      })
+      .finally(() => {
+        if (active) setInitializing(false)
+      })
+
+    // Keeps the app in step with sign-in, sign-out and token refresh, including
+    // changes made in another tab.
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return
+      setCurrentUser(toUser(session?.user))
+      setInitializing(false)
+    })
+
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
+  }, [])
+
+  const value = useMemo(
+    () => ({
+      currentUser,
+      initializing,
+
+      register: async (email: string, password: string): Promise<AuthResult> => {
+        try {
+          const { data, error } = await supabase.auth.signUp({
+            email: email.trim(),
+            password,
+          })
+          if (error) return { ok: false, error: describeAuthError(error) }
+
+          // Email confirmation is disabled on this project, so sign-up returns
+          // a session. If that ever changes, say so rather than silently
+          // leaving the user signed out.
+          if (!data.session) {
+            return {
+              ok: false,
+              error: 'Account created. Please log in to continue.',
+            }
+          }
+          return { ok: true }
+        } catch {
+          return { ok: false, error: NETWORK_ERROR }
+        }
+      },
+
+      login: async (email: string, password: string): Promise<AuthResult> => {
+        try {
+          const { error } = await supabase.auth.signInWithPassword({
+            email: email.trim(),
+            password,
+          })
+          if (error) return { ok: false, error: describeAuthError(error) }
+          return { ok: true }
+        } catch {
+          return { ok: false, error: NETWORK_ERROR }
+        }
+      },
+
+      logout: async () => {
+        try {
+          await supabase.auth.signOut()
+        } catch {
+          // Already signed out locally; the listener below clears the user.
+        }
+        setCurrentUser(null)
+      },
+    }),
+    [currentUser, initializing],
+  )
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+function toUser(user: SupabaseUser | null | undefined): User | null {
+  if (!user) return null
+  return { id: user.id, email: user.email ?? '' }
+}
+
+const NETWORK_ERROR =
+  'Could not reach the server. Check your connection and try again.'
+
+/**
+ * Turns a Supabase error into one short user-facing sentence. Raw errors are
+ * never shown, so no internal detail leaks into the UI.
+ */
+function describeAuthError(error: AuthError): string {
+  switch (error.code) {
+    case 'invalid_credentials':
+      return 'Incorrect email or password.'
+    case 'user_already_exists':
+    case 'email_exists':
+      return 'That email is already registered.'
+    case 'email_address_invalid':
+    case 'validation_failed':
+      return 'Enter a valid email address.'
+    case 'weak_password':
+      // Supabase says exactly what is wrong, e.g. the minimum length.
+      return error.message || 'Choose a stronger password.'
+    case 'over_request_rate_limit':
+    case 'over_email_send_rate_limit':
+      return 'Too many attempts. Wait a moment and try again.'
+    case 'signup_disabled':
+      return 'New accounts are not being accepted right now.'
+    case 'email_not_confirmed':
+      return 'Confirm your email address before logging in.'
+  }
+
+  if (error.name === 'AuthRetryableFetchError' || error.status === 0) {
+    return NETWORK_ERROR
+  }
+
+  // Older Supabase releases report some of these by message only.
+  const message = error.message?.toLowerCase() ?? ''
+  if (message.includes('invalid login credentials')) {
+    return 'Incorrect email or password.'
+  }
+  if (message.includes('already registered')) {
+    return 'That email is already registered.'
+  }
+  if (message.includes('password')) return error.message
+  if (message.includes('email')) return 'Enter a valid email address.'
+
+  return 'Something went wrong. Please try again.'
+}
+
+export default AuthProvider

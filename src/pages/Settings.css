@@ -1,0 +1,58 @@
+/* Settings-specific pieces. Shared layout lives in index.css. */
+
+.settings-section {
+  margin-bottom: 20px;
+}
+
+.settings-email {
+  overflow-wrap: anywhere;
+}
+
+.settings-logout {
+  margin-top: 12px;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.settings-row + .settings-row {
+  border-top: 1px solid var(--color-border);
+}
+
+.settings-row-label {
+  font-size: 0.9375rem;
+}
+
+.settings-hint {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+/* Rows sit flush with the panel edges so the dividers span its full width. */
+.settings-links {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.settings-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.settings-link + .settings-link {
+  border-top: 1px solid var(--color-border);
+}
+
+.legal-body {
+  color: var(--color-text-muted);
+}

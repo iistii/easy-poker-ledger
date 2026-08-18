@@ -1,0 +1,380 @@
+:root {
+  --color-table: #0b3b2c;
+  --color-surface: #0f4a37;
+  --color-surface-raised: #14573f;
+  --color-border: #1c6b4f;
+  --color-text: #f3f6f3;
+  --color-text-muted: #a8c4b5;
+  --color-active: #79d6a4;
+  --color-positive: #7fc79a;
+  --color-negative: #cf8b86;
+
+  --app-max-width: 480px;
+  --bottom-nav-height: 60px;
+
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial,
+    sans-serif;
+  line-height: 1.5;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+}
+
+body {
+  background-color: var(--color-table);
+  color: var(--color-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  font-family: inherit;
+  /* 16px keeps iOS from zooming in when an input is focused. */
+  font-size: 1rem;
+  color: var(--color-text);
+  background-color: var(--color-table);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+}
+
+textarea {
+  resize: vertical;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid var(--color-active);
+  outline-offset: -1px;
+}
+
+.result-positive {
+  color: var(--color-positive);
+  font-variant-numeric: tabular-nums;
+}
+
+.result-negative {
+  color: var(--color-negative);
+  font-variant-numeric: tabular-nums;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 16px;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.btn-primary {
+  color: #06251a;
+  background-color: var(--color-active);
+  border-color: var(--color-active);
+}
+
+.btn-secondary {
+  color: var(--color-text);
+  background-color: var(--color-surface-raised);
+}
+
+.btn-danger {
+  color: var(--color-negative);
+  background-color: transparent;
+  border-color: var(--color-negative);
+  font-weight: 400;
+}
+
+.btn-ghost {
+  color: var(--color-text);
+  background-color: transparent;
+  font-weight: 400;
+}
+
+.btn-small {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.8125rem;
+}
+
+.btn-danger-text {
+  color: var(--color-negative);
+}
+
+.btn:disabled {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.btn:disabled.btn-danger-text {
+  color: var(--color-text-muted);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Shared page and form layout ---------- */
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.page-header .page-title {
+  margin-bottom: 0;
+}
+
+.card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.detail-actions {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.detail-actions .btn {
+  flex: 1;
+}
+
+.detail-danger-zone {
+  display: flex;
+  margin-top: 24px;
+}
+
+.form-section {
+  margin: 0;
+  /* Fieldsets default to min-width: min-content, which stops flex rows shrinking. */
+  min-width: 0;
+  padding: 12px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.form-section-title {
+  padding: 0 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.field + .field,
+.field-row + .field,
+.field + .field-row {
+  margin-top: 12px;
+}
+
+.field label,
+.field-label {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+.field-row {
+  display: flex;
+  gap: 12px;
+}
+
+.form-hint {
+  margin-top: 8px;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+.form-error {
+  padding: 12px;
+  color: var(--color-negative);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-negative);
+  border-radius: 8px;
+}
+
+/* A failed save or delete, shown above the content it relates to. */
+.page-error {
+  margin-bottom: 16px;
+}
+
+.form-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.form-actions .btn {
+  flex: 1;
+}
+
+.section-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.stats-panel {
+  margin-bottom: 12px;
+}
+
+.stats-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  margin-bottom: 8px;
+}
+
+.stacked-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stacked-actions .btn {
+  width: 100%;
+}
+
+.btn-large {
+  min-height: 56px;
+  font-size: 1rem;
+}
+
+/* ---------- Sheet-style dialogs ---------- */
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  /* Above the fixed bottom navigation. */
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  background-color: rgba(0, 0, 0, 0.6);
+  overflow-y: auto;
+}
+
+.dialog-sheet {
+  width: 100%;
+  max-width: var(--app-max-width);
+  padding: 16px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+
+.dialog-title {
+  margin-bottom: 12px;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+/* Panels inside a sheet sit on the sheet's own surface, so lift them a shade. */
+.dialog-sheet .form-section {
+  background-color: var(--color-surface-raised);
+}
+
+.dialog-sheet .form-section + .form-section {
+  margin-top: 12px;
+}
+
+.dialog-sheet .form-error {
+  margin-top: 12px;
+}
+
+.dialog-sheet .form-actions {
+  margin-top: 16px;
+}
+
+@media (min-height: 700px) {
+  .dialog-backdrop {
+    align-items: center;
+  }
+}
+
+/* ---------- Tags ---------- */
+
+.tag-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tag {
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+  background-color: var(--color-table);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+}
+
+/* Interactive tags in the player form need a touch target and a pointer. */
+button.tag {
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.tag-selected {
+  color: #06251a;
+  background-color: var(--color-active);
+  border-color: var(--color-active);
+  font-weight: 600;
+}

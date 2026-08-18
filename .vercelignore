@@ -1,0 +1,11 @@
+# Vercel installs dependencies and builds on its own machine.
+node_modules
+dist
+
+# Environment files stay local. Production values are set in the Vercel
+# project's Environment Variables, never uploaded from here.
+.env
+.env.*
+*.local
+
+.vercel

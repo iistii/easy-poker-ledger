@@ -1,0 +1,7 @@
+/* Tag styles are shared with the player pages and live in index.css. */
+
+.player-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}

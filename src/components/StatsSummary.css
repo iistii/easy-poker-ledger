@@ -1,0 +1,25 @@
+.metric-list {
+  margin: 0 0 12px;
+}
+
+.metric-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+}
+
+.metric-row + .metric-row {
+  border-top: 1px solid var(--color-border);
+}
+
+.metric-row dt {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.metric-row dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,37 @@
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.chart-axis,
+.chart-zero {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.chart-zero {
+  stroke-dasharray: 3 3;
+}
+
+.chart-line {
+  fill: none;
+  stroke: var(--color-active);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart-dot {
+  fill: var(--color-active);
+}
+
+.chart-label {
+  fill: var(--color-text-muted);
+  font-family: inherit;
+  font-size: 9px;
+}
+
+.chart-label-right {
+  text-anchor: end;
+}

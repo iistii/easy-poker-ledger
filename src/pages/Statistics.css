@@ -1,0 +1,48 @@
+/* Statistics-specific pieces. Shared layout lives in index.css. */
+
+.stats-heading {
+  margin-bottom: 12px;
+}
+
+.filter-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.filter-summary .btn {
+  flex: none;
+}
+
+.month-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  color: var(--color-text);
+  text-decoration: none;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.month-card-title {
+  font-weight: 600;
+}
+
+.month-card-neutral {
+  color: var(--color-text);
+}
+
+.month-card-meta {
+  margin-top: 2px;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+
+.stats-back {
+  margin-top: 16px;
+}
