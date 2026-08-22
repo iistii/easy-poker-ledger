@@ -190,6 +190,11 @@ textarea:focus {
   margin-top: 24px;
 }
 
+/* Actions that follow a panel rather than a page title. */
+.reset-actions {
+  margin-top: 16px;
+}
+
 .form-section {
   margin: 0;
   /* Fieldsets default to min-width: min-content, which stops flex rows shrinking. */
@@ -251,6 +256,14 @@ textarea:focus {
 /* A failed save or delete, shown above the content it relates to. */
 .page-error {
   margin-bottom: 16px;
+}
+
+.form-success {
+  padding: 12px;
+  color: var(--color-positive);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-positive);
+  border-radius: 8px;
 }
 
 .form-actions {
@@ -334,8 +347,22 @@ textarea:focus {
   margin-top: 12px;
 }
 
-.dialog-sheet .form-error {
+.dialog-sheet .form-error,
+.dialog-sheet .form-success {
   margin-top: 12px;
+}
+
+/* Sits directly under the sheet's summary line, so it needs its own spacing. */
+.import-warning {
+  margin-top: 12px;
+}
+
+/* Subtle inline action under the password field. */
+.auth-forgot {
+  align-self: flex-start;
+  margin-top: 8px;
+  padding-left: 0;
+  padding-right: 0;
 }
 
 .dialog-sheet .form-actions {

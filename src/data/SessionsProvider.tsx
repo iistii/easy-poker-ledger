@@ -32,6 +32,16 @@ function SessionsProvider({ children }: { children: ReactNode }) {
   const [fetching, setFetching] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const fetchSessions = useCallback(async (uid: string) => {
+    const { data, error: loadError } = await supabase
+      .from('sessions')
+      .select('*')
+      .eq('user_id', uid)
+      .order('date', { ascending: false, nullsFirst: false })
+    if (loadError) throw loadError
+    return ((data ?? []) as SessionRow[]).map(toSession)
+  }, [])
+
   useEffect(() => {
     // Signed out: expose an empty dataset and never touch the private table.
     if (!userId) {
@@ -45,31 +55,42 @@ function SessionsProvider({ children }: { children: ReactNode }) {
     setFetching(true)
     setError(null)
 
-    void (async () => {
-      const { data, error: loadError } = await supabase
-        .from('sessions')
-        .select('*')
-        .eq('user_id', userId)
-        .order('date', { ascending: false, nullsFirst: false })
-
-      if (!active) return
-
-      if (loadError) {
+    void fetchSessions(userId)
+      .then((loaded) => {
+        if (!active) return
+        setSessions(loaded)
+        setError(null)
+      })
+      .catch((loadError: unknown) => {
+        if (!active) return
         logSupabaseError('load sessions', loadError)
         setSessions([])
         setError(READ_ERROR)
-      } else {
-        setSessions(((data ?? []) as SessionRow[]).map(toSession))
-        setError(null)
-      }
-      setFetching(false)
-    })()
+      })
+      .finally(() => {
+        if (active) setFetching(false)
+      })
 
     // Prevents a response for the previous user landing in the new user's state.
     return () => {
       active = false
     }
-  }, [userId])
+  }, [userId, fetchSessions])
+
+  /** Re-reads from Supabase, e.g. after a backup restore replaced everything. */
+  const refresh = useCallback(async () => {
+    if (!userId) return
+    setFetching(true)
+    try {
+      setSessions(await fetchSessions(userId))
+      setError(null)
+    } catch (loadError) {
+      logSupabaseError('reload sessions', loadError)
+      setError(READ_ERROR)
+    } finally {
+      setFetching(false)
+    }
+  }, [userId, fetchSessions])
 
   const addSession = useCallback(
     async (draft: SessionDraft): Promise<MutationResult> => {
@@ -149,6 +170,7 @@ function SessionsProvider({ children }: { children: ReactNode }) {
       addSession,
       updateSession,
       deleteSession,
+      refresh,
     }),
     [
       sessions,
@@ -158,6 +180,7 @@ function SessionsProvider({ children }: { children: ReactNode }) {
       addSession,
       updateSession,
       deleteSession,
+      refresh,
     ],
   )
 

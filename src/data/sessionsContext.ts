@@ -12,6 +12,8 @@ export interface SessionsContextValue {
   addSession: (draft: SessionDraft) => Promise<MutationResult>
   updateSession: (id: string, draft: SessionDraft) => Promise<MutationResult>
   deleteSession: (id: string) => Promise<MutationResult>
+  /** Re-reads sessions from Supabase. */
+  refresh: () => Promise<void>
 }
 
 export const SessionsContext = createContext<SessionsContextValue | null>(null)

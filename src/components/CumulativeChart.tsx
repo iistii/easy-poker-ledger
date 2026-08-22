@@ -53,8 +53,9 @@ function CumulativeChart({ points, currency }: CumulativeChartProps) {
     y: scaleY(value),
   }))
 
+  // The zero reference line stays; only its numeric label was removed, because
+  // it collided with the min label whenever the minimum sat close to zero.
   const zeroY = scaleY(0)
-  const showZeroLabel = min < 0 && max > 0
   const first = points[0]
   const last = points[points.length - 1]
 
@@ -106,16 +107,6 @@ function CumulativeChart({ points, currency }: CumulativeChartProps) {
       >
         {formatAmount(min, null)}
       </text>
-      {showZeroLabel && (
-        <text
-          className="chart-label chart-label-right"
-          x={LEFT - 6}
-          y={zeroY + 3}
-        >
-          0
-        </text>
-      )}
-
       <text className="chart-label" x={LEFT} y={LABEL_ROW}>
         {first.label}
       </text>

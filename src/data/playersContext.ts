@@ -9,10 +9,14 @@ import type {
 
 export interface PlayersContextValue {
   players: Player[]
+  /** Every note for the current user, across all players. */
+  notes: PlayerNote[]
   /** True while auth is initializing or players and notes are being fetched. */
   loading: boolean
   /** Set when the last load failed. */
   error: string | null
+  /** Re-reads players and notes from Supabase. */
+  refresh: () => Promise<void>
   getPlayer: (id: string) => Player | undefined
   addPlayer: (draft: PlayerDraft) => Promise<MutationResult>
   updatePlayer: (id: string, draft: PlayerDraft) => Promise<MutationResult>

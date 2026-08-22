@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
 import {
   logSupabaseError,
   NOT_SIGNED_IN,
@@ -41,6 +47,27 @@ function PlayersProvider({ children }: { children: ReactNode }) {
   const [fetching, setFetching] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const fetchAll = useCallback(async (uid: string) => {
+    const [playersResponse, notesResponse] = await Promise.all([
+      supabase
+        .from('players')
+        .select('*')
+        .eq('user_id', uid)
+        .order('name', { ascending: true }),
+      supabase
+        .from('player_notes')
+        .select('*')
+        .eq('user_id', uid)
+        .order('sort_order', { ascending: true }),
+    ])
+    const failure = playersResponse.error ?? notesResponse.error
+    if (failure) throw failure
+    return {
+      players: ((playersResponse.data ?? []) as PlayerRow[]).map(toPlayer),
+      notes: ((notesResponse.data ?? []) as PlayerNoteRow[]).map(toPlayerNote),
+    }
+  }, [])
+
   useEffect(() => {
     // Signed out: expose empty datasets and never touch the private tables.
     if (!userId) {
@@ -55,42 +82,45 @@ function PlayersProvider({ children }: { children: ReactNode }) {
     setFetching(true)
     setError(null)
 
-    void (async () => {
-      const [playersResponse, notesResponse] = await Promise.all([
-        supabase
-          .from('players')
-          .select('*')
-          .eq('user_id', userId)
-          .order('name', { ascending: true }),
-        supabase
-          .from('player_notes')
-          .select('*')
-          .eq('user_id', userId)
-          .order('sort_order', { ascending: true }),
-      ])
-
-      if (!active) return
-
-      if (playersResponse.error || notesResponse.error) {
-        logSupabaseError(
-          'load players and notes',
-          playersResponse.error ?? notesResponse.error,
-        )
+    void fetchAll(userId)
+      .then((loaded) => {
+        if (!active) return
+        setPlayers(loaded.players)
+        setNotes(loaded.notes)
+        setError(null)
+      })
+      .catch((loadError: unknown) => {
+        if (!active) return
+        logSupabaseError('load players and notes', loadError)
         setPlayers([])
         setNotes([])
         setError(READ_ERROR)
-      } else {
-        setPlayers(((playersResponse.data ?? []) as PlayerRow[]).map(toPlayer))
-        setNotes(((notesResponse.data ?? []) as PlayerNoteRow[]).map(toPlayerNote))
-        setError(null)
-      }
-      setFetching(false)
-    })()
+      })
+      .finally(() => {
+        if (active) setFetching(false)
+      })
 
     return () => {
       active = false
     }
-  }, [userId])
+  }, [userId, fetchAll])
+
+  /** Re-reads from Supabase, e.g. after a backup restore replaced everything. */
+  const refresh = useCallback(async () => {
+    if (!userId) return
+    setFetching(true)
+    try {
+      const loaded = await fetchAll(userId)
+      setPlayers(loaded.players)
+      setNotes(loaded.notes)
+      setError(null)
+    } catch (loadError) {
+      logSupabaseError('reload players and notes', loadError)
+      setError(READ_ERROR)
+    } finally {
+      setFetching(false)
+    }
+  }, [userId, fetchAll])
 
   const addPlayer = useCallback(
     async (draft: PlayerDraft): Promise<MutationResult> => {
@@ -309,8 +339,10 @@ function PlayersProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       players,
+      notes,
       loading: initializing || fetching,
       error,
+      refresh,
       getPlayer: (id: string) => players.find((player) => player.id === id),
       getNotes: (playerId: string) =>
         notes
@@ -332,6 +364,7 @@ function PlayersProvider({ children }: { children: ReactNode }) {
       initializing,
       fetching,
       error,
+      refresh,
       addPlayer,
       updatePlayer,
       deletePlayer,

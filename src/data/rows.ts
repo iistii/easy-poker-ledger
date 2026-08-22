@@ -124,6 +124,19 @@ function sessionColumns(draft: SessionDraft): Omit<SessionInsert, 'user_id'> {
   }
 }
 
+/**
+ * Restore insert keeps the backup's own id so PlayerNote -> Player references
+ * stay valid. Ownership still comes from the authenticated session.
+ */
+export type SessionRestoreInsert = SessionInsert & { id: string }
+
+export function toSessionRestore(
+  session: Session,
+  userId: string,
+): SessionRestoreInsert {
+  return { id: session.id, user_id: userId, ...sessionColumns(session) }
+}
+
 /* ---------------- players ---------------- */
 
 export interface PlayerRow {
@@ -168,6 +181,28 @@ export function toPlayerUpdate(draft: PlayerDraft): PlayerUpdate {
     tags: draft.tags,
     updated_at: new Date().toISOString(),
   }
+}
+
+export interface PlayerRestoreInsert extends PlayerInsert {
+  id: string
+  created_at?: string
+  updated_at?: string
+}
+
+export function toPlayerRestore(
+  player: Player,
+  userId: string,
+): PlayerRestoreInsert {
+  const row: PlayerRestoreInsert = {
+    id: player.id,
+    user_id: userId,
+    name: player.name,
+    tags: player.tags,
+  }
+  // Omitted rather than nulled when absent, so the column default applies.
+  if (player.createdAt) row.created_at = player.createdAt
+  if (player.updatedAt) row.updated_at = player.updatedAt
+  return row
 }
 
 /* ---------------- player_notes ---------------- */
@@ -230,6 +265,30 @@ export function toPlayerNoteUpdate(draft: PlayerNoteDraft): PlayerNoteUpdate {
     attachments: draft.attachments,
     updated_at: new Date().toISOString(),
   }
+}
+
+export interface PlayerNoteRestoreInsert extends PlayerNoteInsert {
+  id: string
+  created_at?: string
+  updated_at?: string
+}
+
+export function toPlayerNoteRestore(
+  note: PlayerNote,
+  userId: string,
+): PlayerNoteRestoreInsert {
+  const row: PlayerNoteRestoreInsert = {
+    id: note.id,
+    user_id: userId,
+    // Kept from the backup so the note stays attached to the same player.
+    player_id: note.playerId,
+    text: note.text,
+    attachments: note.attachments,
+    sort_order: note.sortOrder,
+  }
+  if (note.createdAt) row.created_at = note.createdAt
+  if (note.updatedAt) row.updated_at = note.updatedAt
+  return row
 }
 
 /* ---------------- value normalization ---------------- */

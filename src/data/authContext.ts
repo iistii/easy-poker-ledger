@@ -11,6 +11,10 @@ export interface AuthContextValue {
   login: (email: string, password: string) => Promise<AuthResult>
   /** Supabase sign-out. Sessions, players and notes are untouched. */
   logout: () => Promise<void>
+  /** Sends a Supabase recovery email pointing back at /reset-password. */
+  requestPasswordReset: (email: string) => Promise<AuthResult>
+  /** Sets a new password for the currently established (recovery) session. */
+  updatePassword: (password: string) => Promise<AuthResult>
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

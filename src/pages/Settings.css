@@ -56,3 +56,7 @@
 .legal-body {
   color: var(--color-text-muted);
 }
+
+.settings-message {
+  margin-top: 12px;
+}

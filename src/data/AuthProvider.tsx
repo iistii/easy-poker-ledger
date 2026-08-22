@@ -99,6 +99,35 @@ function AuthProvider({ children }: { children: ReactNode }) {
         }
         setCurrentUser(null)
       },
+
+      requestPasswordReset: async (email: string): Promise<AuthResult> => {
+        try {
+          const { error } = await supabase.auth.resetPasswordForEmail(
+            email.trim(),
+            {
+              // Built from the live origin so the same code works on
+              // localhost, Vercel previews and production.
+              redirectTo: `${window.location.origin}/reset-password`,
+            },
+          )
+          if (error) return { ok: false, error: describeAuthError(error) }
+          return { ok: true }
+        } catch {
+          return { ok: false, error: NETWORK_ERROR }
+        }
+      },
+
+      updatePassword: async (password: string): Promise<AuthResult> => {
+        try {
+          // Applies to whatever session is currently established, which on the
+          // reset page is the recovery session Supabase created from the link.
+          const { error } = await supabase.auth.updateUser({ password })
+          if (error) return { ok: false, error: describeAuthError(error) }
+          return { ok: true }
+        } catch {
+          return { ok: false, error: NETWORK_ERROR }
+        }
+      },
     }),
     [currentUser, initializing],
   )
@@ -131,6 +160,11 @@ function describeAuthError(error: AuthError): string {
     case 'weak_password':
       // Supabase says exactly what is wrong, e.g. the minimum length.
       return error.message || 'Choose a stronger password.'
+    case 'same_password':
+      return 'That is already your current password. Choose a different one.'
+    case 'reauthentication_needed':
+    case 'session_not_found':
+      return 'Your reset link is no longer valid. Request a new one.'
     case 'over_request_rate_limit':
     case 'over_email_send_rate_limit':
       return 'Too many attempts. Wait a moment and try again.'
