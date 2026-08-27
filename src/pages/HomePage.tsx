@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AuthDialog, { type AuthMode } from '../components/AuthDialog'
+import LoadError from '../components/LoadError'
 import TotalResult from '../components/TotalResult'
 import { useAuth } from '../data/authContext'
 import { useSessions } from '../data/sessionsContext'
@@ -60,7 +61,7 @@ function SignedOutHome({ onOpen }: { onOpen: (mode: AuthMode) => void }) {
 }
 
 function SignedInHome() {
-  const { sessions, loading } = useSessions()
+  const { sessions, loading, error, refresh } = useSessions()
 
   // Same derivation Statistics uses, over every session.
   const stats = useMemo(() => computeStats(sessions), [sessions])
@@ -69,10 +70,15 @@ function SignedInHome() {
     <section>
       <h1 className="page-title">Poker Tracker</h1>
 
-      <TotalResult
-        totals={loading ? [] : stats.totalsByCurrency}
-        emptyText={loading ? 'Loading…' : 'No results yet'}
-      />
+      {/* A failed load must not read as "no results yet". */}
+      {error && !loading ? (
+        <LoadError message={error} onRetry={() => void refresh()} />
+      ) : (
+        <TotalResult
+          totals={loading ? [] : stats.totalsByCurrency}
+          emptyText={loading ? 'Loading…' : 'No results yet'}
+        />
+      )}
 
       <div className="stacked-actions home-quick-actions">
         <Link className="btn btn-primary btn-large" to="/sessions/new">

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import LoadError from '../components/LoadError'
 import SessionForm from '../components/SessionForm'
 import { useSessions } from '../data/sessionsContext'
 import type { SessionDraft } from '../types/session'
@@ -8,7 +9,13 @@ import './Sessions.css'
 function EditSessionPage() {
   const { sessionId } = useParams()
   const navigate = useNavigate()
-  const { getSession, updateSession, loading } = useSessions()
+  const {
+    getSession,
+    updateSession,
+    loading,
+    error: loadError,
+    refresh,
+  } = useSessions()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const session = sessionId ? getSession(sessionId) : undefined
@@ -20,6 +27,16 @@ function EditSessionPage() {
         <div className="page-panel">
           <p className="page-placeholder">Loading…</p>
         </div>
+      </section>
+    )
+  }
+
+  // A failed load must not be reported as a missing session.
+  if (loadError) {
+    return (
+      <section>
+        <h1 className="page-title">Edit session</h1>
+        <LoadError message={loadError} onRetry={() => void refresh()} />
       </section>
     )
   }

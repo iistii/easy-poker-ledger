@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -20,6 +21,7 @@ import type {
   PlayerNoteDraft,
 } from '../types/player'
 import { useAuth } from './authContext'
+import { loadWithRetry, StaleLoadError } from './loadWithRetry'
 import {
   toPlayer,
   toPlayerInsert,
@@ -39,7 +41,7 @@ import { PlayersContext } from './playersContext'
  * link to `players.id`.
  */
 function PlayersProvider({ children }: { children: ReactNode }) {
-  const { currentUser, initializing } = useAuth()
+  const { currentUser, initializing, sessionEpoch } = useAuth()
   const userId = currentUser?.id ?? null
 
   const [players, setPlayers] = useState<Player[]>([])
@@ -47,18 +49,24 @@ function PlayersProvider({ children }: { children: ReactNode }) {
   const [fetching, setFetching] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const fetchAll = useCallback(async (uid: string) => {
+  // Identifies the newest load. Any older one that finishes late is discarded,
+  // so a slow response can never overwrite fresher state or a signed-out state.
+  const generation = useRef(0)
+
+  const fetchAll = useCallback(async (uid: string, signal: AbortSignal) => {
     const [playersResponse, notesResponse] = await Promise.all([
       supabase
         .from('players')
         .select('*')
         .eq('user_id', uid)
-        .order('name', { ascending: true }),
+        .order('name', { ascending: true })
+        .abortSignal(signal),
       supabase
         .from('player_notes')
         .select('*')
         .eq('user_id', uid)
-        .order('sort_order', { ascending: true }),
+        .order('sort_order', { ascending: true })
+        .abortSignal(signal),
     ])
     const failure = playersResponse.error ?? notesResponse.error
     if (failure) throw failure
@@ -68,7 +76,14 @@ function PlayersProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  useEffect(() => {
+  /**
+   * The single load path, used for the initial fetch, the token-refresh and
+   * connectivity recovery triggers, and the Retry action.
+   */
+  const load = useCallback(async () => {
+    const current = generation.current + 1
+    generation.current = current
+
     // Signed out: expose empty datasets and never touch the private tables.
     if (!userId) {
       setPlayers([])
@@ -78,49 +93,61 @@ function PlayersProvider({ children }: { children: ReactNode }) {
       return
     }
 
-    let active = true
     setFetching(true)
     setError(null)
 
-    void fetchAll(userId)
-      .then((loaded) => {
-        if (!active) return
-        setPlayers(loaded.players)
-        setNotes(loaded.notes)
-        setError(null)
-      })
-      .catch((loadError: unknown) => {
-        if (!active) return
-        logSupabaseError('load players and notes', loadError)
-        setPlayers([])
-        setNotes([])
-        setError(READ_ERROR)
-      })
-      .finally(() => {
-        if (active) setFetching(false)
-      })
-
-    return () => {
-      active = false
-    }
-  }, [userId, fetchAll])
-
-  /** Re-reads from Supabase, e.g. after a backup restore replaced everything. */
-  const refresh = useCallback(async () => {
-    if (!userId) return
-    setFetching(true)
     try {
-      const loaded = await fetchAll(userId)
+      const loaded = await loadWithRetry(
+        (signal) => fetchAll(userId, signal),
+        () => generation.current === current,
+      )
+      if (generation.current !== current) return
       setPlayers(loaded.players)
       setNotes(loaded.notes)
       setError(null)
     } catch (loadError) {
-      logSupabaseError('reload players and notes', loadError)
-      setError(READ_ERROR)
+      if (generation.current !== current) return
+      if (!(loadError instanceof StaleLoadError)) {
+        logSupabaseError('load players and notes', loadError)
+        setPlayers([])
+        setNotes([])
+        setError(READ_ERROR)
+      }
     } finally {
-      setFetching(false)
+      // Only the newest load owns the flag; a superseded one leaves it alone.
+      if (generation.current === current) setFetching(false)
     }
   }, [userId, fetchAll])
+
+  // Reloads when the user changes and when a token refresh produces a new
+  // session, which is what lets a stale-token failure recover on its own.
+  useEffect(() => {
+    void load()
+  }, [load, sessionEpoch])
+
+  // Only while the last load failed: retry when connectivity returns or the app
+  // comes back to the foreground. Healthy state attaches no listeners, so
+  // nothing refetches on every visibility change.
+  useEffect(() => {
+    if (!userId || error === null) return
+
+    const retry = () => {
+      void load()
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') retry()
+    }
+
+    window.addEventListener('online', retry)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('online', retry)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [userId, error, load])
+
+  /** Re-reads from Supabase, e.g. after a restore, or from a Retry action. */
+  const refresh = load
 
   const addPlayer = useCallback(
     async (draft: PlayerDraft): Promise<MutationResult> => {

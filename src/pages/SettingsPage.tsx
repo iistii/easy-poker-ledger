@@ -16,9 +16,6 @@ import { usePlayers } from '../data/playersContext'
 import { useSessions } from '../data/sessionsContext'
 import './Settings.css'
 
-/** Displayed constant for now. There is no version-management system. */
-const APP_VERSION = '0.1.0'
-
 type Busy = 'export' | 'reading' | 'restoring' | null
 
 interface Message {
@@ -235,7 +232,8 @@ function SettingsPage() {
       <div className="settings-section">
         <h2 className="stats-label">About</h2>
         <div className="page-panel">
-          <p className="settings-row-label">Version {APP_VERSION}</p>
+          {/* Injected from package.json at build time. */}
+          <p className="settings-row-label">Version {__APP_VERSION__}</p>
         </div>
       </div>
 

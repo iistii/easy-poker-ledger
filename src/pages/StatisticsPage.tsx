@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import LoadError from '../components/LoadError'
 import StatsCharts from '../components/StatsCharts'
 import StatsFilterDialog from '../components/StatsFilterDialog'
 import StatsSummary from '../components/StatsSummary'
@@ -22,7 +23,7 @@ import './Statistics.css'
 
 function StatisticsPage() {
   // Statistics read from the sessions store only.
-  const { sessions, loading, error: loadError } = useSessions()
+  const { sessions, loading, error: loadError, refresh } = useSessions()
   const [filters, setFilters] = useState<StatsFilters>(DEFAULT_FILTERS)
   const [filterOpen, setFilterOpen] = useState(false)
 
@@ -86,9 +87,7 @@ function StatisticsPage() {
           <p className="page-placeholder">Loading…</p>
         </div>
       ) : loadError ? (
-        <div className="page-panel">
-          <p className="page-placeholder">{loadError}</p>
-        </div>
+        <LoadError message={loadError} onRetry={() => void refresh()} />
       ) : sessions.length === 0 ? (
         <div className="page-panel">
           <p className="page-placeholder">

@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom'
+import LoadError from '../components/LoadError'
 import SessionCard from '../components/SessionCard'
 import { useSessions } from '../data/sessionsContext'
 import type { Session } from '../types/session'
 import './Sessions.css'
 
 function SessionsPage() {
-  const { sessions, loading, error } = useSessions()
+  const { sessions, loading, error, refresh } = useSessions()
   const sorted = [...sessions].sort(byDateDescending)
 
   return (
@@ -22,9 +23,7 @@ function SessionsPage() {
           <p className="page-placeholder">Loading…</p>
         </div>
       ) : error ? (
-        <div className="page-panel">
-          <p className="page-placeholder">{error}</p>
-        </div>
+        <LoadError message={error} onRetry={() => void refresh()} />
       ) : sorted.length === 0 ? (
         <div className="page-panel">
           <p className="page-placeholder">No sessions yet.</p>

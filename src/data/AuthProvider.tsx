@@ -12,12 +12,27 @@ import { AuthContext } from './authContext'
  * expiry are the Supabase client's responsibility, which is why a session now
  * survives a page reload.
  */
+/** Backstop so auth initialization can never leave the app on "Loading…". */
+const AUTH_INIT_TIMEOUT_MS = 15_000
+
 function AuthProvider({ children }: { children: ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null)
   const [initializing, setInitializing] = useState(true)
+  // Bumped when Supabase issues a new token. Data providers watch this so a
+  // refreshed session can rescue a load that failed on a stale one, even though
+  // the user id never changed.
+  const [sessionEpoch, setSessionEpoch] = useState(0)
 
   useEffect(() => {
     let active = true
+
+    // Both getSession() and the INITIAL_SESSION event wait on the client's
+    // internal initialization, which itself awaits a token refresh when the
+    // stored session has expired. If that network call stalls on a cold start,
+    // neither would ever resolve, so give up waiting and let the UI settle.
+    const initTimer = window.setTimeout(() => {
+      if (active) setInitializing(false)
+    }, AUTH_INIT_TIMEOUT_MS)
 
     // Restore a session persisted by the Supabase client before the UI decides
     // which of the logged-in / logged-out states to show.
@@ -38,14 +53,18 @@ function AuthProvider({ children }: { children: ReactNode }) {
     // changes made in another tab.
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return
       setCurrentUser(toUser(session?.user))
       setInitializing(false)
+      if (event === 'TOKEN_REFRESHED') {
+        setSessionEpoch((current) => current + 1)
+      }
     })
 
     return () => {
       active = false
+      window.clearTimeout(initTimer)
       subscription.unsubscribe()
     }
   }, [])
@@ -54,6 +73,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       currentUser,
       initializing,
+      sessionEpoch,
 
       register: async (email: string, password: string): Promise<AuthResult> => {
         try {
@@ -129,7 +149,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
         }
       },
     }),
-    [currentUser, initializing],
+    [currentUser, initializing, sessionEpoch],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

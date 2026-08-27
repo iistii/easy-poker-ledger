@@ -5,6 +5,11 @@ export interface AuthContextValue {
   currentUser: User | null
   /** True until the stored Supabase session has been checked on startup. */
   initializing: boolean
+  /**
+   * Increments on every Supabase token refresh. Data providers reload when it
+   * changes, so a refreshed session recovers a load that failed on a stale one.
+   */
+  sessionEpoch: number
   /** Supabase email/password sign-up. Signs the new user straight in. */
   register: (email: string, password: string) => Promise<AuthResult>
   /** Supabase email/password sign-in. */

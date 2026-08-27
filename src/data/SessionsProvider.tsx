@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import {
   logSupabaseError,
   NOT_SIGNED_IN,
@@ -9,6 +16,7 @@ import {
 } from '../lib/supabase'
 import type { Session, SessionDraft } from '../types/session'
 import { useAuth } from './authContext'
+import { loadWithRetry, StaleLoadError } from './loadWithRetry'
 import {
   toSession,
   toSessionInsert,
@@ -25,24 +33,39 @@ import { SessionsContext } from './sessionsContext'
  * while signed out, and signing out only clears React state.
  */
 function SessionsProvider({ children }: { children: ReactNode }) {
-  const { currentUser, initializing } = useAuth()
+  const { currentUser, initializing, sessionEpoch } = useAuth()
   const userId = currentUser?.id ?? null
 
   const [sessions, setSessions] = useState<Session[]>([])
   const [fetching, setFetching] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const fetchSessions = useCallback(async (uid: string) => {
-    const { data, error: loadError } = await supabase
-      .from('sessions')
-      .select('*')
-      .eq('user_id', uid)
-      .order('date', { ascending: false, nullsFirst: false })
-    if (loadError) throw loadError
-    return ((data ?? []) as SessionRow[]).map(toSession)
-  }, [])
+  // Identifies the newest load. Any older one that finishes late is discarded,
+  // so a slow response can never overwrite fresher state or a signed-out state.
+  const generation = useRef(0)
 
-  useEffect(() => {
+  const fetchSessions = useCallback(
+    async (uid: string, signal: AbortSignal) => {
+      const { data, error: loadError } = await supabase
+        .from('sessions')
+        .select('*')
+        .eq('user_id', uid)
+        .order('date', { ascending: false, nullsFirst: false })
+        .abortSignal(signal)
+      if (loadError) throw loadError
+      return ((data ?? []) as SessionRow[]).map(toSession)
+    },
+    [],
+  )
+
+  /**
+   * The single load path, used for the initial fetch, the token-refresh and
+   * connectivity recovery triggers, and the Retry action.
+   */
+  const load = useCallback(async () => {
+    const current = generation.current + 1
+    generation.current = current
+
     // Signed out: expose an empty dataset and never touch the private table.
     if (!userId) {
       setSessions([])
@@ -51,46 +74,59 @@ function SessionsProvider({ children }: { children: ReactNode }) {
       return
     }
 
-    let active = true
     setFetching(true)
     setError(null)
 
-    void fetchSessions(userId)
-      .then((loaded) => {
-        if (!active) return
-        setSessions(loaded)
-        setError(null)
-      })
-      .catch((loadError: unknown) => {
-        if (!active) return
+    try {
+      const loaded = await loadWithRetry(
+        (signal) => fetchSessions(userId, signal),
+        () => generation.current === current,
+      )
+      if (generation.current !== current) return
+      setSessions(loaded)
+      setError(null)
+    } catch (loadError) {
+      if (generation.current !== current) return
+      if (!(loadError instanceof StaleLoadError)) {
         logSupabaseError('load sessions', loadError)
         setSessions([])
         setError(READ_ERROR)
-      })
-      .finally(() => {
-        if (active) setFetching(false)
-      })
-
-    // Prevents a response for the previous user landing in the new user's state.
-    return () => {
-      active = false
-    }
-  }, [userId, fetchSessions])
-
-  /** Re-reads from Supabase, e.g. after a backup restore replaced everything. */
-  const refresh = useCallback(async () => {
-    if (!userId) return
-    setFetching(true)
-    try {
-      setSessions(await fetchSessions(userId))
-      setError(null)
-    } catch (loadError) {
-      logSupabaseError('reload sessions', loadError)
-      setError(READ_ERROR)
+      }
     } finally {
-      setFetching(false)
+      // Only the newest load owns the flag; a superseded one leaves it alone.
+      if (generation.current === current) setFetching(false)
     }
   }, [userId, fetchSessions])
+
+  // Reloads when the user changes and when a token refresh produces a new
+  // session, which is what lets a stale-token failure recover on its own.
+  useEffect(() => {
+    void load()
+  }, [load, sessionEpoch])
+
+  // Only while the last load failed: retry when connectivity returns or the app
+  // comes back to the foreground. Healthy state attaches no listeners, so
+  // nothing refetches on every visibility change.
+  useEffect(() => {
+    if (!userId || error === null) return
+
+    const retry = () => {
+      void load()
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') retry()
+    }
+
+    window.addEventListener('online', retry)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('online', retry)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [userId, error, load])
+
+  /** Re-reads from Supabase, e.g. after a restore, or from a Retry action. */
+  const refresh = load
 
   const addSession = useCallback(
     async (draft: SessionDraft): Promise<MutationResult> => {

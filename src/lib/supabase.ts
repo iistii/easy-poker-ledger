@@ -19,10 +19,20 @@ if (!supabaseUrl || !supabasePublishableKey) {
   )
 }
 
-export const supabase = createClient(supabaseUrl, supabasePublishableKey)
+/** Per-attempt deadline for any Supabase data request. */
+export const DB_TIMEOUT_MS = 12_000
+
+export const supabase = createClient(supabaseUrl, supabasePublishableKey, {
+  db: {
+    // Without this, a stalled request never settles — browser fetch has no
+    // default timeout — which is what left the app on "Loading…" forever after
+    // an iOS cold launch.
+    timeout: DB_TIMEOUT_MS,
+  },
+})
 
 /** Short, safe message for any failed read. */
-export const READ_ERROR = 'Could not load your data. Please try again.'
+export const READ_ERROR = 'Could not load your data.'
 
 /** Short, safe message for any failed write. */
 export const WRITE_ERROR = 'Could not save your change. Please try again.'

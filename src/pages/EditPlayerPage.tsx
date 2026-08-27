@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import LoadError from '../components/LoadError'
 import PlayerForm from '../components/PlayerForm'
 import { usePlayers } from '../data/playersContext'
 import type { PlayerDraft } from '../types/player'
@@ -8,7 +9,14 @@ import './Players.css'
 function EditPlayerPage() {
   const { playerId } = useParams()
   const navigate = useNavigate()
-  const { getPlayer, updatePlayer, deletePlayer, loading } = usePlayers()
+  const {
+    getPlayer,
+    updatePlayer,
+    deletePlayer,
+    loading,
+    error: loadError,
+    refresh,
+  } = usePlayers()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const player = playerId ? getPlayer(playerId) : undefined
@@ -20,6 +28,16 @@ function EditPlayerPage() {
         <div className="page-panel">
           <p className="page-placeholder">Loading…</p>
         </div>
+      </section>
+    )
+  }
+
+  // A failed load must not be reported as a missing player.
+  if (loadError) {
+    return (
+      <section>
+        <h1 className="page-title">Edit player</h1>
+        <LoadError message={loadError} onRetry={() => void refresh()} />
       </section>
     )
   }

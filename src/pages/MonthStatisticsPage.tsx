@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import LoadError from '../components/LoadError'
 import SessionCard from '../components/SessionCard'
 import StatsCharts from '../components/StatsCharts'
 import StatsSummary from '../components/StatsSummary'
@@ -19,7 +20,7 @@ import './Statistics.css'
  */
 function MonthStatisticsPage() {
   const { year, month } = useParams()
-  const { sessions, loading } = useSessions()
+  const { sessions, loading, error, refresh } = useSessions()
 
   const parsedYear = Number(year)
   const parsedMonth = Number(month)
@@ -74,6 +75,8 @@ function MonthStatisticsPage() {
         <div className="page-panel">
           <p className="page-placeholder">Loading…</p>
         </div>
+      ) : error ? (
+        <LoadError message={error} onRetry={() => void refresh()} />
       ) : matching.length === 0 ? (
         <div className="page-panel">
           <p className="page-placeholder">No sessions in this month.</p>

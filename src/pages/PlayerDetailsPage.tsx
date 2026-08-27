@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import LoadError from '../components/LoadError'
 import NoteDialog from '../components/NoteDialog'
 import type { MutationResult } from '../lib/supabase'
 import { usePlayers } from '../data/playersContext'
@@ -24,6 +25,8 @@ function PlayerDetailsPage() {
     deleteNote,
     moveNote,
     loading,
+    error: loadError,
+    refresh,
   } = usePlayers()
   const [dialog, setDialog] = useState<DialogState>({ mode: 'closed' })
   const [busy, setBusy] = useState(false)
@@ -40,6 +43,16 @@ function PlayerDetailsPage() {
         <div className="page-panel">
           <p className="page-placeholder">Loading…</p>
         </div>
+      </section>
+    )
+  }
+
+  // A failed load must not be reported as a missing player.
+  if (loadError) {
+    return (
+      <section>
+        <h1 className="page-title">Player</h1>
+        <LoadError message={loadError} onRetry={() => void refresh()} />
       </section>
     )
   }

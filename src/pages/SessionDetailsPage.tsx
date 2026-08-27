@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import LoadError from '../components/LoadError'
 import { useSessions } from '../data/sessionsContext'
 import type { Session } from '../types/session'
 import { formatAmount, formatDate, formatDuration } from '../utils/format'
@@ -20,7 +21,13 @@ interface Row {
 function SessionDetailsPage() {
   const { sessionId } = useParams()
   const navigate = useNavigate()
-  const { getSession, deleteSession, loading } = useSessions()
+  const {
+    getSession,
+    deleteSession,
+    loading,
+    error: loadError,
+    refresh,
+  } = useSessions()
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const session = sessionId ? getSession(sessionId) : undefined
@@ -32,6 +39,16 @@ function SessionDetailsPage() {
         <div className="page-panel">
           <p className="page-placeholder">Loading…</p>
         </div>
+      </section>
+    )
+  }
+
+  // A failed load must not be reported as a missing session.
+  if (loadError) {
+    return (
+      <section>
+        <h1 className="page-title">Session</h1>
+        <LoadError message={loadError} onRetry={() => void refresh()} />
       </section>
     )
   }

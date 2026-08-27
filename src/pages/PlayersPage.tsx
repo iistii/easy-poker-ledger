@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import LoadError from '../components/LoadError'
 import { usePlayers } from '../data/playersContext'
 import type { Player } from '../types/player'
 import './Players.css'
 
 function PlayersPage() {
-  const { players, countNotes, loading, error } = usePlayers()
+  const { players, countNotes, loading, error, refresh } = usePlayers()
   const [search, setSearch] = useState('')
 
   const query = search.trim().toLowerCase()
@@ -40,9 +41,7 @@ function PlayersPage() {
           <p className="page-placeholder">Loading…</p>
         </div>
       ) : error ? (
-        <div className="page-panel">
-          <p className="page-placeholder">{error}</p>
-        </div>
+        <LoadError message={error} onRetry={() => void refresh()} />
       ) : visible.length === 0 ? (
         <div className="page-panel">
           <p className="page-placeholder">
