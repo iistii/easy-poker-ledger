@@ -65,6 +65,17 @@ textarea {
   resize: vertical;
 }
 
+/* Checkboxes must escape the full-width text-input sizing above. */
+input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--color-active);
+}
+
 input:focus,
 select:focus,
 textarea:focus {
@@ -355,6 +366,24 @@ textarea:focus {
 /* Sits directly under the sheet's summary line, so it needs its own spacing. */
 .import-warning {
   margin-top: 12px;
+}
+
+/* Required legal acknowledgement, Sign Up only. */
+.legal-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.legal-consent label {
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}
+
+.legal-consent a {
+  color: var(--color-active);
 }
 
 /* Subtle inline action under the password field. */

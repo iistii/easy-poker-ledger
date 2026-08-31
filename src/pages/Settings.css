@@ -57,6 +57,55 @@
   color: var(--color-text-muted);
 }
 
+/* Long-form legal prose. Uses the existing panel; only typography is added. */
+.legal-document {
+  color: var(--color-text-muted);
+  overflow-wrap: break-word;
+}
+
+.legal-document h2 {
+  margin-top: 24px;
+  margin-bottom: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.legal-document h3 {
+  margin-top: 16px;
+  margin-bottom: 6px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.legal-document p {
+  margin-bottom: 10px;
+  font-size: 0.9375rem;
+}
+
+.legal-document ul {
+  margin: 0 0 10px;
+  padding-left: 20px;
+  font-size: 0.9375rem;
+}
+
+.legal-document li {
+  margin-bottom: 4px;
+}
+
+.legal-document strong {
+  color: var(--color-text);
+}
+
+.legal-document a {
+  color: var(--color-active);
+}
+
+.legal-effective {
+  margin-bottom: 4px;
+}
+
 .settings-message {
   margin-top: 12px;
 }

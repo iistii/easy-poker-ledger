@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { AuthError, User as SupabaseUser } from '@supabase/supabase-js'
-import { supabase } from '../lib/supabase'
+import { PRIVACY_VERSION, TERMS_VERSION } from '../config/legal'
+import { logSupabaseError, supabase } from '../lib/supabase'
 import type { AuthResult, User } from '../types/auth'
 import { AuthContext } from './authContext'
 
@@ -80,6 +81,17 @@ function AuthProvider({ children }: { children: ReactNode }) {
           const { data, error } = await supabase.auth.signUp({
             email: email.trim(),
             password,
+            options: {
+              // Carries the accepted legal versions into auth.users metadata,
+              // where a server-side trigger copies them into the append-only
+              // public.legal_acceptances table. AuthDialog blocks signup until
+              // the acknowledgement is ticked. No timestamp is sent: the
+              // trigger stamps accepted_at with the database clock.
+              data: {
+                terms_version: TERMS_VERSION,
+                privacy_version: PRIVACY_VERSION,
+              },
+            },
           })
           if (error) return { ok: false, error: describeAuthError(error) }
 
@@ -133,6 +145,49 @@ function AuthProvider({ children }: { children: ReactNode }) {
           if (error) return { ok: false, error: describeAuthError(error) }
           return { ok: true }
         } catch {
+          return { ok: false, error: NETWORK_ERROR }
+        }
+      },
+
+      /**
+       * Permanently deletes the signed-in account via the delete-account Edge
+       * Function. The user id is derived server-side from the verified access
+       * token, never sent from here, and no service-role credential exists in
+       * this app.
+       */
+      deleteAccount: async (): Promise<AuthResult> => {
+        try {
+          const { data } = await supabase.auth.getSession()
+          if (!data.session) {
+            return {
+              ok: false,
+              error: 'Your session has expired. Log in again and retry.',
+            }
+          }
+
+          // invoke() attaches the current session's Authorization header.
+          const { error } = await supabase.functions.invoke('delete-account', {
+            method: 'POST',
+          })
+          if (error) {
+            logSupabaseError('delete account', error)
+            return {
+              ok: false,
+              error: 'Could not delete your account. Please try again.',
+            }
+          }
+
+          // The auth user no longer exists, so signOut may fail; either way the
+          // local session must be discarded.
+          try {
+            await supabase.auth.signOut()
+          } catch {
+            // Already invalid server-side.
+          }
+          setCurrentUser(null)
+          return { ok: true }
+        } catch (error) {
+          logSupabaseError('delete account', error)
           return { ok: false, error: NETWORK_ERROR }
         }
       },

@@ -1,8 +1,10 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import DeleteAccountDialog from '../components/DeleteAccountDialog'
 import ImportBackupDialog from '../components/ImportBackupDialog'
 import { useAuth } from '../data/authContext'
 import {
+  clearLastBackupAt,
   downloadBackup,
   fetchBackupData,
   formatLastBackup,
@@ -16,7 +18,7 @@ import { usePlayers } from '../data/playersContext'
 import { useSessions } from '../data/sessionsContext'
 import './Settings.css'
 
-type Busy = 'export' | 'reading' | 'restoring' | null
+type Busy = 'export' | 'reading' | 'restoring' | 'deleting' | null
 
 interface Message {
   kind: 'error' | 'success'
@@ -25,7 +27,7 @@ interface Message {
 
 function SettingsPage() {
   const navigate = useNavigate()
-  const { currentUser, initializing, logout } = useAuth()
+  const { currentUser, initializing, logout, deleteAccount } = useAuth()
   const { refresh: refreshSessions } = useSessions()
   const { refresh: refreshPlayers } = usePlayers()
 
@@ -33,6 +35,7 @@ function SettingsPage() {
   const [busy, setBusy] = useState<Busy>(null)
   const [message, setMessage] = useState<Message | null>(null)
   const [pending, setPending] = useState<BackupFile | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [lastBackupAt, setLastBackupAt] = useState<string | null>(() =>
     readLastBackupAt(),
   )
@@ -40,6 +43,30 @@ function SettingsPage() {
   async function handleLogout() {
     // Authentication state only — sessions, players and notes are untouched.
     await logout()
+    navigate('/')
+  }
+
+  async function handleDeleteAccount() {
+    if (busy) return
+    setBusy('deleting')
+    setMessage(null)
+
+    const result = await deleteAccount()
+
+    if (!result.ok) {
+      // Account and session are left intact so the user can retry.
+      setBusy(null)
+      setConfirmDelete(false)
+      setMessage({ kind: 'error', text: result.error })
+      return
+    }
+
+    // Drop this device's local trace of the deleted account. Sessions, players
+    // and notes clear themselves once currentUser becomes null.
+    clearLastBackupAt()
+    setLastBackupAt(null)
+    setBusy(null)
+    setConfirmDelete(false)
     navigate('/')
   }
 
@@ -149,9 +176,20 @@ function SettingsPage() {
                 type="button"
                 className="btn btn-secondary settings-logout"
                 onClick={handleLogout}
+                disabled={busy === 'deleting'}
               >
                 Log out
               </button>
+              <div className="detail-danger-zone">
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  onClick={() => setConfirmDelete(true)}
+                  disabled={busy !== null}
+                >
+                  Delete account
+                </button>
+              </div>
             </>
           ) : (
             <p className="page-placeholder">Not signed in</p>
@@ -236,6 +274,14 @@ function SettingsPage() {
           <p className="settings-row-label">Version {__APP_VERSION__}</p>
         </div>
       </div>
+
+      {confirmDelete && (
+        <DeleteAccountDialog
+          deleting={busy === 'deleting'}
+          onConfirm={handleDeleteAccount}
+          onCancel={() => setConfirmDelete(false)}
+        />
+      )}
 
       {pending && (
         <ImportBackupDialog

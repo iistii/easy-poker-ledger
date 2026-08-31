@@ -1,0 +1,6 @@
+project_id = "easy-poker-ledger"
+
+[functions.delete-account]
+# The function verifies the Authorization token itself and rejects anonymous
+# calls, but keeping JWT verification on adds a gateway-level check too.
+verify_jwt = true

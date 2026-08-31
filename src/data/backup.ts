@@ -136,6 +136,15 @@ export function writeLastBackupAt(iso: string): void {
   }
 }
 
+/** Used when an account is deleted, so no stale local trace remains. */
+export function clearLastBackupAt(): void {
+  try {
+    window.localStorage.removeItem(LAST_BACKUP_KEY)
+  } catch {
+    // Storage unavailable; nothing to clear.
+  }
+}
+
 export function formatLastBackup(iso: string | null): string {
   if (!iso) return 'Never'
   const date = new Date(iso)

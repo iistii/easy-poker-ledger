@@ -20,6 +20,11 @@ export interface AuthContextValue {
   requestPasswordReset: (email: string) => Promise<AuthResult>
   /** Sets a new password for the currently established (recovery) session. */
   updatePassword: (password: string) => Promise<AuthResult>
+  /**
+   * Permanently deletes the signed-in account and, by database cascade, all of
+   * its data. Irreversible.
+   */
+  deleteAccount: () => Promise<AuthResult>
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

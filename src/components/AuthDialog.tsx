@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../data/authContext'
 
 export type AuthMode = 'register' | 'login'
@@ -26,6 +27,8 @@ function AuthDialog({ mode, onClose }: AuthDialogProps) {
   const [submitting, setSubmitting] = useState(false)
   // Only reachable from the login view; keeps whatever email was typed.
   const [forgot, setForgot] = useState(false)
+  // Sign Up only. Never pre-checked.
+  const [acceptedLegal, setAcceptedLegal] = useState(false)
 
   const registering = mode === 'register'
   const title = forgot
@@ -69,6 +72,13 @@ function AuthDialog({ mode, onClose }: AuthDialogProps) {
     }
     if (registering && password !== confirm) {
       setError('Passwords do not match.')
+      return
+    }
+    // Signup is blocked until the acknowledgement is ticked. Log In is not.
+    if (registering && !acceptedLegal) {
+      setError(
+        'Please accept the Terms of Use and Privacy Policy to create an account.',
+      )
       return
     }
 
@@ -168,6 +178,36 @@ function AuthDialog({ mode, onClose }: AuthDialogProps) {
                   value={confirm}
                   onChange={(event) => setConfirm(event.target.value)}
                 />
+              </div>
+            )}
+
+            {!forgot && registering && (
+              <div className="legal-consent">
+                <input
+                  id="auth-legal"
+                  type="checkbox"
+                  checked={acceptedLegal}
+                  onChange={(event) => setAcceptedLegal(event.target.checked)}
+                />
+                <label htmlFor="auth-legal">
+                  I agree to the{' '}
+                  <Link
+                    to="/settings/terms"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Terms of Use
+                  </Link>{' '}
+                  and acknowledge the{' '}
+                  <Link
+                    to="/settings/privacy"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Privacy Policy
+                  </Link>
+                  .
+                </label>
               </div>
             )}
 
