@@ -1,3 +1,4 @@
+import { Analytics } from '@vercel/analytics/react'
 import { Route, Routes } from 'react-router-dom'
 import AppLayout from './components/AppLayout'
 import ScrollToTop from './components/ScrollToTop'
@@ -21,6 +22,8 @@ function App() {
   return (
     <>
       <ScrollToTop />
+      {/* Vercel Web Analytics page views. Renders nothing. */}
+      <Analytics />
       <Routes>
         <Route element={<AppLayout />}>
           <Route path="/" element={<HomePage />} />
