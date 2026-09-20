@@ -5,6 +5,7 @@ import type {
   PlayerNoteDraft,
   PlayerTag,
 } from '../types/player'
+import { createEmptyPreferences, type UserPreferences } from '../types/preferences'
 import type {
   AdditionalBuyIn,
   CurrencyCode,
@@ -289,6 +290,23 @@ export function toPlayerNoteRestore(
   if (note.createdAt) row.created_at = note.createdAt
   if (note.updatedAt) row.updated_at = note.updatedAt
   return row
+}
+
+/* ---------------- user_preferences ---------------- */
+
+/** One row per user. May not exist yet for a user who has set no preference. */
+export interface UserPreferencesRow {
+  user_id: string
+  custom_currencies: string[] | null
+  created_at: string | null
+  updated_at: string | null
+}
+
+export function toUserPreferences(
+  row: UserPreferencesRow | null,
+): UserPreferences {
+  if (!row) return createEmptyPreferences()
+  return { customCurrencies: toStringArray(row.custom_currencies) }
 }
 
 /* ---------------- value normalization ---------------- */

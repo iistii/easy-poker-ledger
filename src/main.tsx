@@ -6,6 +6,7 @@ import './index.css'
 import App from './App.tsx'
 import SessionsProvider from './data/SessionsProvider'
 import PlayersProvider from './data/PlayersProvider'
+import PreferencesProvider from './data/PreferencesProvider'
 import AuthProvider from './data/AuthProvider'
 
 /**
@@ -57,7 +58,9 @@ createRoot(document.getElementById('root')!).render(
       <AuthProvider>
         <SessionsProvider>
           <PlayersProvider>
-            <App />
+            <PreferencesProvider>
+              <App />
+            </PreferencesProvider>
           </PlayersProvider>
         </SessionsProvider>
       </AuthProvider>

@@ -1,11 +1,9 @@
 import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react'
+import AddCurrencyDialog from './AddCurrencyDialog'
+import { usePreferences } from '../data/preferencesContext'
 import { useSessions } from '../data/sessionsContext'
-import {
-  CURRENCIES,
-  type CurrencyCode,
-  type Session,
-  type SessionDraft,
-} from '../types/session'
+import type { Session, SessionDraft } from '../types/session'
+import { currencyPickerOptions } from '../utils/currency'
 import { formatAmount, formatDuration, todayIso } from '../utils/format'
 import {
   getDurationMinutes,
@@ -49,9 +47,11 @@ function SessionForm({
   submitting = false,
 }: SessionFormProps) {
   const { sessions } = useSessions()
+  const { preferences, addCustomCurrency } = usePreferences()
   const [form, setForm] = useState<FormState>(() => toFormState(session))
   const [playerInput, setPlayerInput] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [addingCurrency, setAddingCurrency] = useState(false)
 
   const today = todayIso()
   const draft = useMemo(() => toDraft(form, session), [form, session])
@@ -63,6 +63,12 @@ function SessionForm({
   const knownPlayers = useMemo(
     () => unique(sessions.flatMap((item) => item.players)),
     [sessions],
+  )
+  // Built-ins, then the user's custom currencies, plus the session's own
+  // currency if it is neither (e.g. a custom currency removed since).
+  const currencyOptions = useMemo(
+    () => currencyPickerOptions(preferences.customCurrencies, session?.currency),
+    [preferences.customCurrencies, session?.currency],
   )
 
   const totalBuyIn = getTotalBuyIn(draft)
@@ -142,6 +148,7 @@ function SessionForm({
   )
 
   return (
+    <>
     <form className="session-form" onSubmit={handleSubmit} noValidate>
       <fieldset className="form-section">
         <legend className="form-section-title">When</legend>
@@ -203,12 +210,19 @@ function SessionForm({
             onChange={(event) => setField('currency', event.target.value)}
           >
             <option value="">—</option>
-            {CURRENCIES.map((code) => (
+            {currencyOptions.map((code) => (
               <option key={code} value={code}>
                 {code}
               </option>
             ))}
           </select>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => setAddingCurrency(true)}
+          >
+            + Add currency
+          </button>
         </div>
         <div className="field-row">
           <div className="field">
@@ -416,6 +430,18 @@ function SessionForm({
         </button>
       </div>
     </form>
+
+    {addingCurrency && (
+      <AddCurrencyDialog
+        onAdd={addCustomCurrency}
+        onAdded={(code) => {
+          setField('currency', code)
+          setAddingCurrency(false)
+        }}
+        onCancel={() => setAddingCurrency(false)}
+      />
+    )}
+    </>
   )
 }
 
@@ -463,9 +489,7 @@ function toDraft(form: FormState, session?: Session): SessionDraft {
     startTime: emptyToNull(form.startTime),
     endTime: emptyToNull(form.endTime),
     location: emptyToNull(form.location.trim()),
-    currency: CURRENCIES.includes(form.currency as CurrencyCode)
-      ? (form.currency as CurrencyCode)
-      : null,
+    currency: emptyToNull(form.currency),
     smallBlind: parseAmount(form.smallBlind),
     bigBlind: parseAmount(form.bigBlind),
     initialBuyIn: parseAmount(form.initialBuyIn),

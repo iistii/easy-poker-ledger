@@ -5,11 +5,13 @@ import {
   type MutationResult,
 } from '../lib/supabase'
 import type { Player, PlayerNote, PlayerTag } from '../types/player'
+import { createEmptyPreferences, type UserPreferences } from '../types/preferences'
 import type {
   AdditionalBuyIn,
   CurrencyCode,
   Session,
 } from '../types/session'
+import { sanitizeCustomCurrencies } from '../utils/currency'
 import { formatTimestamp, todayIso } from '../utils/format'
 import {
   toPlayer,
@@ -18,9 +20,11 @@ import {
   toPlayerRestore,
   toSession,
   toSessionRestore,
+  toUserPreferences,
   type PlayerNoteRow,
   type PlayerRow,
   type SessionRow,
+  type UserPreferencesRow,
 } from './rows'
 
 /**
@@ -33,7 +37,13 @@ import {
  */
 
 export const BACKUP_FORMAT = 'easy-poker-ledger-backup'
-export const BACKUP_VERSION = 1
+/**
+ * Version 2 adds `data.preferences` (custom currencies). Version 1 files are
+ * still accepted on import — see `MIN_BACKUP_VERSION` — and are read as if
+ * `data.preferences` were `{ customCurrencies: [] }`.
+ */
+export const BACKUP_VERSION = 2
+const MIN_BACKUP_VERSION = 1
 
 export interface BackupFile {
   format: typeof BACKUP_FORMAT
@@ -43,6 +53,7 @@ export interface BackupFile {
     sessions: Session[]
     players: Player[]
     playerNotes: PlayerNote[]
+    preferences: UserPreferences
   }
 }
 
@@ -57,7 +68,7 @@ const LAST_BACKUP_KEY = 'easy-poker-ledger.lastBackupAt'
 export async function fetchBackupData(
   userId: string,
 ): Promise<{ ok: true; backup: BackupFile } | { ok: false; error: string }> {
-  const [sessions, players, notes] = await Promise.all([
+  const [sessions, players, notes, preferencesRow] = await Promise.all([
     supabase
       .from('sessions')
       .select('*')
@@ -73,9 +84,11 @@ export async function fetchBackupData(
       .select('*')
       .eq('user_id', userId)
       .order('sort_order', { ascending: true }),
+    supabase.from('user_preferences').select('*').eq('user_id', userId).maybeSingle(),
   ])
 
-  const failure = sessions.error ?? players.error ?? notes.error
+  const failure =
+    sessions.error ?? players.error ?? notes.error ?? preferencesRow.error
   if (failure) {
     logSupabaseError('read data for backup', failure)
     return { ok: false, error: READ_ERROR }
@@ -91,6 +104,9 @@ export async function fetchBackupData(
         sessions: ((sessions.data ?? []) as SessionRow[]).map(toSession),
         players: ((players.data ?? []) as PlayerRow[]).map(toPlayer),
         playerNotes: ((notes.data ?? []) as PlayerNoteRow[]).map(toPlayerNote),
+        preferences: toUserPreferences(
+          preferencesRow.data as UserPreferencesRow | null,
+        ),
       },
     },
   }
@@ -200,7 +216,7 @@ export function parseBackup(text: string): ParseResult {
         `That backup was made by a newer version of the app (format ${raw.version}). Update the app and try again.`,
       )
     }
-    if (raw.version !== BACKUP_VERSION) {
+    if (raw.version < MIN_BACKUP_VERSION) {
       fail(`Backup format version ${raw.version} is not supported.`)
     }
     if (typeof raw.exportedAt !== 'string' || raw.exportedAt === '') {
@@ -216,6 +232,9 @@ export function parseBackup(text: string): ParseResult {
     const sessions = rawSessions.map(readSession)
     const players = rawPlayers.map(readPlayer)
     const playerNotes = rawNotes.map(readPlayerNote)
+    // Absent entirely in a version-1 backup; sanitized rather than failing the
+    // import over a malformed preference, since it is not critical data.
+    const preferences = readPreferences(data.preferences)
 
     requireUniqueIds(sessions, 'session')
     requireUniqueIds(players, 'player')
@@ -236,15 +255,27 @@ export function parseBackup(text: string): ParseResult {
       ok: true,
       backup: {
         format: BACKUP_FORMAT,
-        version: BACKUP_VERSION,
+        version: raw.version,
         exportedAt: raw.exportedAt,
-        data: { sessions, players, playerNotes },
+        data: { sessions, players, playerNotes, preferences },
       },
     }
   } catch (error) {
     if (error instanceof BackupError) return { ok: false, error: error.message }
     return { ok: false, error: 'That backup could not be read.' }
   }
+}
+
+/**
+ * Missing entirely in a version-1 backup, so `undefined` reads as empty.
+ * Anything present is sanitized rather than failed on: an invalid or
+ * malformed custom currency list is not worth rejecting the whole backup
+ * over, and never touches sessions.
+ */
+function readPreferences(value: unknown): UserPreferences {
+  if (value === undefined) return createEmptyPreferences()
+  if (!isRecord(value)) return createEmptyPreferences()
+  return { customCurrencies: sanitizeCustomCurrencies(value.customCurrencies) }
 }
 
 function readSession(value: unknown, index: number): Session {
@@ -454,6 +485,23 @@ export async function restoreBackup(
         return { ok: false, error: RESTORE_FAILED }
       }
     }
+  }
+
+  // One row per user, so the backup's list fully replaces it via upsert
+  // rather than a delete-then-insert.
+  const { error: preferencesError } = await supabase
+    .from('user_preferences')
+    .upsert(
+      {
+        user_id: userId,
+        custom_currencies: backup.data.preferences.customCurrencies,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'user_id' },
+    )
+  if (preferencesError) {
+    logSupabaseError('restore preferences', preferencesError)
+    return { ok: false, error: RESTORE_FAILED }
   }
 
   return { ok: true }

@@ -81,6 +81,41 @@ Important:
 - deleting or renaming a Player must not modify Sessions
 - PlayerNotes belong to Player profiles
 
+## Preferences and currencies
+
+Account-wide preferences (currently: custom currencies) are independent of
+Sessions and Players, same as the Players notebook.
+
+Main provider:
+- `src/data/PreferencesProvider.tsx`
+- `src/data/preferencesContext.ts`
+
+Preferences model:
+- `src/types/preferences.ts`
+- validation/derivation: `src/utils/currency.ts`
+
+Stored in Supabase table `user_preferences`, one row per authenticated user
+(RLS: select/insert/update own row only, no client delete — the row is removed
+only by the `auth.users` cascade on account deletion).
+
+Currency model:
+- `CURRENCIES` in `src/types/session.ts` holds the 10 built-in codes
+  (USD, EUR, GBP, CNY, THB, RUB, BRL, MXN, CAD, AUD); not deletable
+- `CurrencyCode` is a plain `string`, not a union of the built-ins, so a
+  Session's stored currency and a user's custom currencies can both be
+  arbitrary 3-letter codes
+- a custom currency is exactly 3 Latin letters, normalized to uppercase, and
+  cannot duplicate a built-in or another custom currency (case-insensitive)
+
+Important:
+- `Session.currency` remains its own stored string; Sessions do not depend
+  structurally on preferences
+- removing a custom currency from preferences never touches session data —
+  a session already using it keeps showing/editing that value
+- Statistics derives its currency filter options from session data only
+  (`utils/statistics.ts`), never from `PreferencesProvider`, matching how
+  player filtering already uses `Session.players` and not Player profiles
+
 ## Statistics
 
 Statistics are derived from Sessions.
@@ -96,6 +131,8 @@ Important:
   for the same eligible sessions
 - do not average per-session hourly values
 - player filtering in Statistics uses `Session.players`, not Player profiles
+- currency is an opaque string throughout; built-in vs. custom vs. historical
+  makes no difference to any calculation
 
 ## Backup
 
@@ -105,9 +142,12 @@ Backup contains:
 - Sessions
 - Players
 - PlayerNotes
+- Preferences (custom currencies)
 
 Format:
-- versioned JSON
+- versioned JSON, currently version 2
+- version 1 files (no preferences section) still import; missing preferences
+  read as empty
 
 Restore behavior:
 - replace existing data
@@ -117,6 +157,8 @@ Important:
 - `user_id` must never be trusted from backup files
 - restored records belong to the authenticated user
 - restore is currently client-side and NOT fully atomic
+- imported custom currency codes are validated and sanitized (valid 3-letter
+  codes only, deduplicated, built-in duplicates dropped)
 
 ## Legal
 
@@ -137,7 +179,8 @@ Permanent account deletion is implemented via the Supabase Edge Function
 `supabase/functions/delete-account`.
 
 - the function verifies the caller's access token and deletes only that user
-- deleting the Auth user cascade-deletes the user's application data
+- deleting the Auth user cascade-deletes the user's application data,
+  including `user_preferences`
 - service-role credentials exist only in the Edge Function environment and must
   never appear in frontend code, Vite env vars, or the repository
 

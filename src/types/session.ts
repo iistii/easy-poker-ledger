@@ -1,6 +1,24 @@
-export const CURRENCIES = ['THB', 'USD', 'RUB'] as const
+/** Short list of common built-in currencies, in display order. Not deletable. */
+export const CURRENCIES = [
+  'USD',
+  'EUR',
+  'GBP',
+  'CNY',
+  'THB',
+  'RUB',
+  'BRL',
+  'MXN',
+  'CAD',
+  'AUD',
+] as const
 
-export type CurrencyCode = (typeof CURRENCIES)[number]
+/**
+ * A plain string rather than a union of the built-ins: users can add custom
+ * currency codes (see `utils/currency.ts` and `data/PreferencesProvider.tsx`),
+ * and a session's stored currency must keep working even after a currency is
+ * removed from preferences, or came from an older/newer build's default list.
+ */
+export type CurrencyCode = string
 
 export interface AdditionalBuyIn {
   id: string

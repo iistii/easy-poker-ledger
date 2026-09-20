@@ -1,7 +1,7 @@
 # Easy Poker Ledger — Project Status / Handoff
 
 **Last updated:** 2026-09-20
-**App version:** `0.3.0` (canonical source: `package.json`)
+**App version:** `0.4.0` (canonical source: `package.json`)
 **Branch:** `main` — clean at time of writing
 **Production:** https://easy-poker-ledger.vercel.app
 
@@ -133,6 +133,7 @@ ref (`supabase/.temp/linked-project.json`).
 | `players` | `name`, `tags` text[], timestamps |
 | `player_notes` | `player_id` → `players.id` **ON DELETE CASCADE**; `sort_order` int |
 | `legal_acceptances` | append-only consent record (see §6) |
+| `user_preferences` | one row per user; `custom_currencies` text[] (see §14a). **Migration written, NOT yet applied to the Supabase project — see §14a.** |
 
 - Every query also carries an explicit `.eq('user_id', userId)` so ownership
   intent is visible in code, with RLS as the real boundary.
@@ -402,7 +403,8 @@ Ordered roughly by importance.
 The Supabase backend is deployed, so the next iteration is feature and
 hardening work rather than deployment.
 
-1. **Currency expansion** — see §14. This is the next substantive feature.
+1. **Deploy the `user_preferences` migration** — see §14a. Currency expansion
+   is otherwise code-complete but non-functional in production until this runs.
 2. End-to-end verification on production: signup writes a `legal_acceptances`
    row with a server `accepted_at`, account deletion removes the auth user and
    all owned rows, password reset completes (needs redirect URLs allow-listed,
@@ -420,50 +422,86 @@ currency conversion.
 
 ---
 
-## 14. Planned currency expansion
+## 14. Currency expansion — implemented locally, Supabase migration NOT deployed
 
-**Current state:** `CURRENCIES = ['THB', 'USD', 'RUB']` in
-`src/types/session.ts` — the single hard-coded list.
+Replaces the old 3-code hardcoded list (`THB`, `USD`, `RUB`) with a 10-code
+built-in list plus per-user custom currencies synced through Supabase.
 
-**The architecture is already forward-compatible.** This was designed in
-deliberately and should not need rework:
+**Code is complete and builds/lints clean. The Supabase side (§14a) has not
+been applied to the project yet — do not treat custom currencies as usable in
+production until that migration is run.**
 
-- `src/utils/statistics.ts` treats currency as an **opaque string**, and its
-  filter options are `unique(session currencies) ∪ CURRENCIES`.
-- `formatAmount(value, currency: string | null)` accepts any code.
-- `src/data/rows.ts` reads `currency` back **as stored** rather than validating
-  it against `CURRENCIES`, so an unknown code survives a read/write round trip.
-- Backup import accepts any currency string (verified: `EUR` round-trips).
-- Sessions with no currency bucket separately under "No currency".
+### Built-ins
 
-So expansion is primarily (a) extending the list and (b) UI work for a much
-longer picker.
+`CURRENCIES` in `src/types/session.ts`, in display order, not deletable:
 
-### Target set
+`USD`, `EUR`, `GBP`, `CNY`, `THB`, `RUB`, `BRL`, `MXN`, `CAD`, `AUD`.
 
-**Mandatory additions:** `EUR`, `CNY`.
+### Custom currencies
 
-**LATAM:** `BRL`, `MXN`, `ARS`, `CLP`, `COP`, `PEN`, `UYU`.
+- exactly 3 Latin letters, normalized to uppercase on entry
+- rejects wrong length, digits, spaces, symbols; rejects a duplicate of a
+  built-in or of an existing custom currency (case-insensitive)
+- validation lives in `src/utils/currency.ts`
+  (`validateNewCustomCurrency`, `sanitizeCustomCurrencies`,
+  `currencyPickerOptions`)
+- added via `+ Add currency` next to the session currency picker
+  (`SessionForm`, auto-selects the new code) or from Settings → Currencies
+  (`SettingsPage`, no auto-select); both use `AddCurrencyDialog`
+- removed only from Settings → Currencies; removing one never touches
+  session data — a session already using it keeps displaying/editing it
+  (`currencyPickerOptions` appends the session's own historical currency to
+  the picker if it is not in the built-in/custom list)
 
-**Broader international:** `GBP`, `JPY`, `KRW`, `INR`, `AUD`, `CAD`, `CHF`,
-`SGD`, `HKD`, `TWD`, `MYR`, `PHP`, `IDR`, `VND`, `TRY`, `AED`, `SAR`, `ILS`,
-`ZAR`, `NZD`, `PLN`, `CZK`, `HUF`, `SEK`, `NOK`, `DKK`, `UAH`, `KZT`, `GEL`,
-`NGN`, `KES`, `EGP`, `MAD`.
+### Type model
 
-### Implementation notes
+`CurrencyCode` (in `src/types/session.ts`) changed from a union of the 3 old
+literals to a plain `string`, since custom codes are dynamic per account. A
+Session's stored `currency` is unaffected in shape — still `string | null`.
 
-- Keep `CurrencyCode` derived from the const array so types follow automatically.
-- The session form's `<select>` becomes unusable at ~40 entries on a phone.
-  Needs grouping (recent/common first, then alphabetical) or a searchable
-  picker. Consider persisting a per-user default/recent currency — note that
-  would be new state, so scope it explicitly.
-- Some currencies are conventionally zero-decimal (`JPY`, `KRW`, `VND`, `CLP`,
-  `IDR`, `HUF`). `formatAmount` currently uses
-  `maximumFractionDigits: 2` for everything; decide whether to special-case.
-- Statistics needs no change. Verify per-currency bucketing still holds with
-  many currencies present, and that the per-currency chart list stays readable.
-- **Still no conversion and no exchange rates.** Currencies remain strictly
-  separate.
+### Statistics
+
+No changes were needed. `src/utils/statistics.ts` already treated currency as
+an opaque string (`deriveCurrencies` = built-ins ∪ session currencies); custom
+and historical codes flow through the same path as before with no special
+casing.
+
+### Application data flow
+
+New `PreferencesProvider` (`src/data/PreferencesProvider.tsx` +
+`preferencesContext.ts`), same shape as `SessionsProvider`/`PlayersProvider`:
+loads after auth, clears on logout/user change, generation-guarded against
+stale responses, retries on reconnect/foreground. `addCustomCurrency` /
+`removeCustomCurrency` persist to Supabase first and only then update local
+state; a failed persist surfaces `Could not save your change. Please try
+again.` and leaves the list unchanged. Registered in `main.tsx` alongside the
+other providers. Sessions and Players still import nothing from this module.
+
+### Backup format
+
+Bumped to **version 2** (`BACKUP_VERSION` in `src/data/backup.ts`), adding
+`data.preferences.customCurrencies`. Version 1 files still import — a missing
+`data.preferences` reads as `{ customCurrencies: [] }`. Imported currency
+codes are sanitized (validated, uppercased, deduplicated, built-in duplicates
+dropped) rather than failing the whole restore over a bad preferences entry.
+Restore upserts the single `user_preferences` row rather than delete-then-insert,
+since it replaces one row's array field directly.
+
+## 14a. Required manual Supabase step (NOT yet done)
+
+Migration file `supabase/migrations/20260920000000_user_preferences.sql` creates
+`public.user_preferences` (one row per user, `custom_currencies text[]`,
+`user_id` FK `ON DELETE CASCADE` to `auth.users`) with RLS: authenticated users
+may select/insert/update only their own row; no delete policy (the row is only
+ever removed by the cascade). **This has not been run against the Supabase
+project yet** — until it is, `PreferencesProvider` will fail to load/save
+(surfacing as `Could not load your data.` / `Could not save your change.`) for
+any user who tries to use custom currencies. Built-in currencies and existing
+sessions are unaffected either way.
+
+**Next step:** review the migration, then run it in the Supabase SQL Editor
+(or `supabase db push`) against project `qydjqhfbuzldclpngxkd`, the same way
+the `legal_acceptances` migration was applied in §6.
 
 ---
 
@@ -496,7 +534,9 @@ longer picker.
 - [ ] Verify backup export/import round-trip on a real account
 - [ ] Test suite for statistics, backup validation, row mapping
 - [ ] Reduce first-load bundle
-- [ ] Currency expansion shipped and verified (§14)
+- [x] Currency expansion implemented and building/lint-clean (§14)
+- [ ] `user_preferences` migration deployed to Supabase (§14a) and custom
+      currencies verified end-to-end in production
 
 **Native / store (only if shipping native)**
 
@@ -517,14 +557,11 @@ longer picker.
 
 ## 16. Immediate next step
 
-The Supabase backend is deployed and the cascade rules are confirmed, so the
-backend is no longer blocking.
-
-**Start the currency expansion in §14** — add `EUR` and `CNY` plus the LATAM
-and broader international set to `CURRENCIES` in `src/types/session.ts`, then
-handle the picker UI for a ~40-entry list and decide on zero-decimal
-formatting. Statistics and storage need no change; the currency path is already
-forward-compatible.
+**Review and deploy `supabase/migrations/20260920000000_user_preferences.sql`**
+(§14a) — the currency expansion in §14 is implemented, builds and lints clean,
+but custom currencies cannot actually persist until this migration is applied
+to project `qydjqhfbuzldclpngxkd`, the same way `legal_acceptances` was in §6.
+Built-in currencies work regardless, since they need no table.
 
 Worth doing alongside it, since both are quick and neither is code-heavy: one
 end-to-end pass on production (signup writes a `legal_acceptances` row, account

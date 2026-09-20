@@ -1,5 +1,6 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import AddCurrencyDialog from '../components/AddCurrencyDialog'
 import DeleteAccountDialog from '../components/DeleteAccountDialog'
 import ImportBackupDialog from '../components/ImportBackupDialog'
 import { useAuth } from '../data/authContext'
@@ -15,6 +16,7 @@ import {
   type BackupFile,
 } from '../data/backup'
 import { usePlayers } from '../data/playersContext'
+import { usePreferences } from '../data/preferencesContext'
 import { useSessions } from '../data/sessionsContext'
 import './Settings.css'
 
@@ -30,6 +32,12 @@ function SettingsPage() {
   const { currentUser, initializing, logout, deleteAccount } = useAuth()
   const { refresh: refreshSessions } = useSessions()
   const { refresh: refreshPlayers } = usePlayers()
+  const {
+    preferences,
+    addCustomCurrency,
+    removeCustomCurrency,
+    refresh: refreshPreferences,
+  } = usePreferences()
 
   const fileInput = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState<Busy>(null)
@@ -39,6 +47,20 @@ function SettingsPage() {
   const [lastBackupAt, setLastBackupAt] = useState<string | null>(() =>
     readLastBackupAt(),
   )
+  const [addingCurrency, setAddingCurrency] = useState(false)
+  const [removingCurrency, setRemovingCurrency] = useState<string | null>(null)
+  const [currencyError, setCurrencyError] = useState<string | null>(null)
+
+  async function handleRemoveCurrency(code: string) {
+    if (removingCurrency) return
+    setRemovingCurrency(code)
+    setCurrencyError(null)
+
+    const result = await removeCustomCurrency(code)
+
+    setRemovingCurrency(null)
+    if (!result.ok) setCurrencyError(result.error)
+  }
 
   async function handleLogout() {
     // Authentication state only — sessions, players and notes are untouched.
@@ -146,8 +168,8 @@ function SettingsPage() {
     }
 
     const { sessions, players, playerNotes } = pending.data
-    // Re-read both datasets so every screen reflects the restored data.
-    await Promise.all([refreshSessions(), refreshPlayers()])
+    // Re-read all datasets so every screen reflects the restored data.
+    await Promise.all([refreshSessions(), refreshPlayers(), refreshPreferences()])
 
     setBusy(null)
     setPending(null)
@@ -254,6 +276,41 @@ function SettingsPage() {
       </div>
 
       <div className="settings-section">
+        <h2 className="stats-label">Currencies</h2>
+        <div className="page-panel">
+          {preferences.customCurrencies.length > 0 ? (
+            <ul className="chip-list">
+              {preferences.customCurrencies.map((code) => (
+                <li className="chip" key={code}>
+                  {code}
+                  <button
+                    type="button"
+                    className="chip-remove"
+                    aria-label={`Remove ${code}`}
+                    onClick={() => handleRemoveCurrency(code)}
+                    disabled={removingCurrency !== null || !signedIn}
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="page-placeholder">No custom currencies yet.</p>
+          )}
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => setAddingCurrency(true)}
+            disabled={!signedIn}
+          >
+            + Add currency
+          </button>
+          {currencyError && <p className="form-error">{currencyError}</p>}
+        </div>
+      </div>
+
+      <div className="settings-section">
         <h2 className="stats-label">Legal</h2>
         <div className="page-panel settings-links">
           <Link className="settings-link" to="/settings/privacy">
@@ -289,6 +346,14 @@ function SettingsPage() {
           restoring={busy === 'restoring'}
           onConfirm={handleConfirmRestore}
           onCancel={() => setPending(null)}
+        />
+      )}
+
+      {addingCurrency && (
+        <AddCurrencyDialog
+          onAdd={addCustomCurrency}
+          onAdded={() => setAddingCurrency(false)}
+          onCancel={() => setAddingCurrency(false)}
         />
       )}
     </section>
