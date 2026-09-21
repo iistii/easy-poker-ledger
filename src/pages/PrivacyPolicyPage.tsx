@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom'
 import {
   LEGAL_CONTACT_EMAIL,
-  LEGAL_EFFECTIVE_DATE,
   LEGAL_OPERATOR,
+  PRIVACY_EFFECTIVE_DATE,
 } from '../config/legal'
 import './Settings.css'
 
@@ -20,7 +20,7 @@ function PrivacyPolicyPage() {
 
       <div className="page-panel legal-document">
         <p className="legal-effective">
-          <strong>Effective Date: {LEGAL_EFFECTIVE_DATE}</strong>
+          <strong>Effective Date: {PRIVACY_EFFECTIVE_DATE}</strong>
         </p>
 
         <h2>1. Introduction</h2>
@@ -168,6 +168,26 @@ function PrivacyPolicyPage() {
           profiles.
         </p>
 
+        <h3>2.7 Web Analytics</h3>
+        <p>
+          We use Vercel Web Analytics to understand how Easy Poker Ledger is
+          used and to improve the Service. This may include information such
+          as pages viewed, referral source, country, device type, operating
+          system, and browser.
+        </p>
+        <p>
+          Vercel Web Analytics is designed to operate without using cookies to
+          identify visitors, and we do not use it for cross-site advertising
+          tracking. As described in Section 6, Vercel may separately process
+          technical information, such as IP address and device/network
+          information, as part of providing its hosting and infrastructure
+          services.
+        </p>
+        <p>
+          We do not use this information for advertising, and we do not sell
+          it.
+        </p>
+
         <h2>
           3. Information We Do Not Currently Collect for Advertising or
           Profiling
@@ -258,7 +278,8 @@ function PrivacyPolicyPage() {
         <h3>Vercel</h3>
         <p>
           Vercel provides hosting, deployment, networking, and related
-          infrastructure used to deliver the Easy Poker Ledger frontend.
+          infrastructure used to deliver the Easy Poker Ledger frontend,
+          including Vercel Web Analytics (see Section 2.7).
         </p>
         <p>
           Vercel may process technical request and infrastructure information

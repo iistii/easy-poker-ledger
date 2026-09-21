@@ -1,6 +1,6 @@
 # Easy Poker Ledger — Project Status / Handoff
 
-**Last updated:** 2026-09-20
+**Last updated:** 2026-09-21
 **App version:** `0.4.0` (canonical source: `package.json`)
 **Branch:** `main` — clean at time of writing
 **Production:** https://easy-poker-ledger.vercel.app
@@ -172,13 +172,17 @@ immediate session.
 
 ## 6. Legal status — complete and deployed
 
-- Full **Privacy Policy** (`/settings/privacy`) and **Terms of Use**
-  (`/settings/terms`), effective **August 31, 2026**, operator
-  "Ivan Istomin, an individual", contact `ivanistomin@hotmail.com`.
+- Full **Privacy Policy** (`/settings/privacy`, effective **September 21,
+  2026**) and **Terms of Use** (`/settings/terms`, effective **August 31,
+  2026**), operator "Ivan Istomin, an individual", contact
+  `ivanistomin@hotmail.com`.
 - Both readable **while signed out** (no route guards) — required because the
   signup form links to them.
-- Versions live only in `src/config/legal.ts`:
-  `TERMS_VERSION = PRIVACY_VERSION = '2026-08-31'`.
+- Versions live only in `src/config/legal.ts`: `TERMS_VERSION = '2026-08-31'`,
+  `PRIVACY_VERSION = '2026-09-21'` (bumped from `2026-08-31` for the Vercel
+  Web Analytics disclosure, §12 issue #4). The two documents can now carry
+  different effective dates/versions, so `LEGAL_EFFECTIVE_DATE` was split into
+  `TERMS_EFFECTIVE_DATE` and `PRIVACY_EFFECTIVE_DATE`.
 - Signup shows one required, unchecked checkbox: *"I agree to the Terms of Use
   and acknowledge the Privacy Policy."* with both phrases linking out in a new
   tab. Signup is blocked until ticked. **Login is unaffected.**
@@ -346,15 +350,22 @@ Ordered roughly by importance.
    `http://localhost:5173/reset-password`,
    `https://easy-poker-ledger.vercel.app/reset-password`, and
    `https://*.vercel.app/reset-password` for previews. Not yet verified.
-4. **Privacy wording does not mention Vercel Analytics.** The Privacy Policy
-   (effective 2026-08-31) names Supabase and Vercel as infrastructure providers
-   and states that no behavioural-advertising trackers are used, but it predates
-   the analytics integration and says nothing about page-view collection.
-   Analytics was added afterwards. Decide whether the current wording is
-   sufficient or whether §2.6/§6 need an explicit analytics disclosure — and if
-   the text changes materially, bump `TERMS_VERSION`/`PRIVACY_VERSION` in
-   `src/config/legal.ts`, which then raises the re-consent question for existing
-   users.
+4. ~~**Privacy wording does not mention Vercel Analytics.**~~ **Resolved
+   locally on 2026-09-21.** Added `§2.7 Web Analytics` to the Privacy Policy,
+   covering: Vercel Web Analytics is used to understand usage and improve the
+   Service; may include pages viewed, referral source, country, device type,
+   OS, and browser; is designed to operate without cookies to identify
+   visitors and is not used for cross-site advertising tracking; Vercel may
+   separately process technical information (IP address, device/network) as
+   part of hosting; the data is not used for advertising and is not sold. The
+   Vercel entry in `§6 Service Providers` now cross-references it.
+   `PRIVACY_VERSION` bumped `2026-08-31` → `2026-09-21` in
+   `src/config/legal.ts`; `TERMS_VERSION` unchanged since Terms text did not
+   change. Effective dates are now tracked separately per document
+   (`TERMS_EFFECTIVE_DATE`, `PRIVACY_EFFECTIVE_DATE`) since they can diverge.
+   **Not yet deployed to production** — no re-consent flow was added (none
+   exists yet); existing users are unaffected and not blocked, matching
+   current behavior for `legal_acceptances`.
 5. **Licensing / IP audit not done.** No `LICENSE` file exists. Third-party and
    open-source dependency licences have never been reviewed or attributed, and
    the Terms assert ownership of original materials without a corresponding
@@ -409,8 +420,8 @@ hardening work rather than deployment.
    row with a server `accepted_at`, account deletion removes the auth user and
    all owned rows, password reset completes (needs redirect URLs allow-listed,
    issue #3).
-3. Privacy wording review for Vercel Analytics (issue #4) and a licensing/IP
-   audit (issue #5).
+3. ~~Privacy wording review for Vercel Analytics (issue #4)~~ done locally,
+   not yet deployed — see issue #4. A licensing/IP audit (issue #5) remains.
 4. Tests around statistics, backup validation and row mapping.
 5. Route-level code splitting to cut first-load size.
 6. Native iOS follow-through: deep link for password reset, splash assets,
@@ -521,7 +532,8 @@ the `legal_acceptances` migration was applied in §6.
 - [ ] Confirm RLS cross-user isolation with two real accounts on every table
 - [ ] Re-confirm no `service_role`/secret key in the repo, bundle, or Vite env
 - [ ] Legal pages load while signed out on production
-- [ ] Privacy wording reviewed for Vercel Analytics page-view collection
+- [x] Privacy wording reviewed for Vercel Analytics page-view collection —
+      `§2.7 Web Analytics` added locally (§12 issue #4); **deploy pending**
 - [ ] Licensing / IP audit: add a `LICENSE`, review dependency licences, add
       third-party notices
 - [ ] Decide how existing dev/test accounts are handled (delete them, or accept
@@ -563,9 +575,10 @@ but custom currencies cannot actually persist until this migration is applied
 to project `qydjqhfbuzldclpngxkd`, the same way `legal_acceptances` was in §6.
 Built-in currencies work regardless, since they need no table.
 
-Worth doing alongside it, since both are quick and neither is code-heavy: one
-end-to-end pass on production (signup writes a `legal_acceptances` row, account
-deletion removes everything, password reset works once redirect URLs are
-allow-listed), and the Privacy-wording decision for Vercel Analytics in issue
-#4 — that one may itself bump the legal versions, so it is better settled
-before more users register.
+Worth doing alongside it: one end-to-end pass on production (signup writes a
+`legal_acceptances` row, account deletion removes everything, password reset
+works once redirect URLs are allow-listed) — and deploying the current
+codebase so the updated Privacy Policy (issue #4, `PRIVACY_VERSION` now
+`2026-09-21`) actually goes live. No re-consent flow was added, so existing
+users are unaffected either way; only new signups will record acceptance of
+the new privacy version once deployed.

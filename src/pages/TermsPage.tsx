@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom'
 import {
   LEGAL_CONTACT_EMAIL,
-  LEGAL_EFFECTIVE_DATE,
   LEGAL_OPERATOR,
+  TERMS_EFFECTIVE_DATE,
 } from '../config/legal'
 import './Settings.css'
 
@@ -20,7 +20,7 @@ function TermsPage() {
 
       <div className="page-panel legal-document">
         <p className="legal-effective">
-          <strong>Effective Date: {LEGAL_EFFECTIVE_DATE}</strong>
+          <strong>Effective Date: {TERMS_EFFECTIVE_DATE}</strong>
         </p>
 
         <h2>1. Acceptance of Terms</h2>
