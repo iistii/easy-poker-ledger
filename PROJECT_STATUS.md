@@ -1,6 +1,6 @@
 # Easy Poker Ledger — Project Status / Handoff
 
-**Last updated:** 2026-09-21
+**Last updated:** 2026-09-24
 **App version:** `0.4.0` (canonical source: `package.json`)
 **Branch:** `main` — clean at time of writing
 **Production:** https://easy-poker-ledger.vercel.app
@@ -390,9 +390,25 @@ Ordered roughly by importance.
 10. **Vercel Analytics does not report from the native app** —
     `/_vercel/insights` does not exist under `capacitor://localhost`. Harmless
     404.
-11. **iOS splash screens are still Capacitor defaults**
-    (`Assets.xcassets/Splash.imageset/splash-2732x2732*.png`). Must be replaced
-    with Easy Poker Ledger artwork before submission.
+11. ~~**iOS splash screens are still Capacitor defaults.**~~ **Resolved
+    locally on 2026-09-24, not yet runtime-tested.** All three
+    `Assets.xcassets/Splash.imageset/splash-2732x2732*.png` files (previously
+    byte-identical copies of the default Capacitor logo-on-white artwork) were
+    regenerated: a 2732×2732 canvas filled with the app's dark green
+    (`#0b3b2c`, matching `--color-table`/the PWA theme color) with the
+    existing 1024×1024 `AppIcon-512@2x.png` app icon composited centered at
+    native resolution (no scaling, no distortion). `Contents.json` and the
+    three filenames are unchanged. `LaunchScreen.storyboard`'s root image
+    view's `backgroundColor` was changed from the default
+    `systemBackgroundColor` (white) to the same `#0b3b2c`; its
+    `contentMode="scaleAspectFill"` was kept as-is. No new Capacitor plugin
+    was added — the storyboard remains the only launch-screen mechanism.
+    **Not yet verified in an actual iOS build/simulator** (no macOS/Xcode
+    available in this environment) — `npm run lint`, `npm run build`, and
+    `npx cap sync ios` all pass, and the generated PNGs were round-trip
+    decoded and pixel-checked, but real-device rendering across iPhone screen
+    sizes (safe areas, aspect-fill cropping behavior) has not been visually
+    confirmed on-device.
 12. **iOS app icon is a 2× upscale** from `public/pwa-512x512.png`. The original
     1254×1254 master is no longer in the repo. Slightly soft; regenerate from a
     ≥1024 master if one is recovered.
@@ -424,8 +440,9 @@ hardening work rather than deployment.
    not yet deployed — see issue #4. A licensing/IP audit (issue #5) remains.
 4. Tests around statistics, backup validation and row mapping.
 5. Route-level code splitting to cut first-load size.
-6. Native iOS follow-through: deep link for password reset, splash assets,
-   signing, first TestFlight build.
+6. Native iOS follow-through: deep link for password reset, ~~splash
+   assets~~ (done locally, needs on-device verification), signing, first
+   TestFlight build.
 
 Deliberately **not** planned now: monetization or Pro gating, attachments /
 Supabase Storage, Realtime, offline write cache, forced re-consent flow,
@@ -553,7 +570,10 @@ the `legal_acceptances` migration was applied in §6.
 **Native / store (only if shipping native)**
 
 - [ ] Deep link for password reset under `capacitor://`
-- [ ] Replace iOS splash assets; regenerate icon from a ≥1024 master if found
+- [x] Replace iOS splash assets with Easy Poker Ledger branding (§12 issue
+      #11) — done locally, not yet runtime-tested on-device
+- [ ] Regenerate iOS app icon from a ≥1024 master if found (§12 issue #12;
+      unrelated to the splash screen, still open)
 - [ ] Apple Developer account, bundle ID registered, signing certificate and
       provisioning profile, `DEVELOPMENT_TEAM` set
 - [ ] First macOS/CI build and TestFlight submission
